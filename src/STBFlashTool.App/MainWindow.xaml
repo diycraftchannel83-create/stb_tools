@@ -33,7 +33,9 @@
             <Button x:Name="DriverStoreButton" Content="Inspect Driver Store" Click="DriverStore_Click"
                     Padding="16,9" Margin="0,0,8,0"/>
             <Button x:Name="ServiceJobsButton" Content="Service Jobs &amp; History" Click="ServiceJobs_Click"
-                    Padding="16,9" Background="#0F766E" Foreground="White"/>
+                    Padding="16,9" Margin="0,0,8,0" Background="#0F766E" Foreground="White"/>
+            <Button x:Name="ExportReportButton" Content="Export Diagnostic Report" Click="ExportReport_Click"
+                    Padding="16,9" Background="#7C3AED" Foreground="White"/>
         </WrapPanel>
 
         <Grid Grid.Row="2">
