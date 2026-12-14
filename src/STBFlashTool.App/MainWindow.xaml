@@ -97,6 +97,18 @@
                                    Foreground="#94A3B8" TextWrapping="Wrap" FontSize="10" Margin="0,8,0,14"/>
 
                         <Separator Background="#334155" Margin="0,4,0,10"/>
+                        <TextBlock Text="DRIVER MANAGER" FontWeight="Bold" FontSize="14" Margin="0,0,0,4"/>
+                        <TextBlock Text="Pilih file INF dari paket resmi vendor. Paket harus memiliki file CAT bertanda tangan valid. Windows akan meminta izin Administrator." Foreground="#94A3B8" TextWrapping="Wrap" FontSize="11" Margin="0,0,0,10"/>
+                        <TextBlock Text="Driver package (.inf)" Foreground="#CBD5E1"/>
+                        <TextBox x:Name="DriverInfPathBox" IsReadOnly="True" Margin="0,3,0,7" Padding="6"/>
+                        <WrapPanel>
+                            <Button x:Name="BrowseDriverButton" Content="Browse INF" Click="BrowseDriver_Click" Padding="10,8" Margin="0,0,7,7"/>
+                            <Button x:Name="InstallDriverButton" Content="Install / Update" Click="InstallDriver_Click" Padding="10,8" Margin="0,0,7,7" Background="#0F766E" Foreground="White"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="DriverInstallStatusText" Text="NO PACKAGE SELECTED" Foreground="#FBBF24" FontWeight="Bold" TextWrapping="Wrap" Margin="0,3,0,10"/>
+                        <TextBlock Text="Instalasi hanya memakai pnputil Windows; tidak menonaktifkan Driver Signature Enforcement dan tidak memaksa driver unsigned." Foreground="#FCA5A5" TextWrapping="Wrap" FontSize="10" Margin="0,0,0,12"/>
+
+                        <Separator Background="#334155" Margin="0,4,0,10"/>
                         <TextBlock Text="FIRMWARE METADATA CHECKER" FontWeight="Bold" FontSize="14" Margin="0,0,0,4"/>
                         <TextBlock Text="Masukkan target perangkat dari dokumentasi firmware tepercaya. Pemeriksaan ini hanya membandingkan metadata."
                                    Foreground="#94A3B8" TextWrapping="Wrap" FontSize="11" Margin="0,0,0,10"/>
