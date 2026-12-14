@@ -86,6 +86,12 @@ public partial class MainWindow : Window
         });
     }
 
+    private void ServiceJobs_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new ServiceJobWindow { Owner = this };
+        window.ShowDialog();
+    }
+
     private async void AssessBoard_Click(object sender, RoutedEventArgs e)
     {
         var symptom = (SymptomBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Unspecified";
@@ -124,6 +130,7 @@ public partial class MainWindow : Window
         ScanFastbootButton.IsEnabled = enabled;
         DriverStoreButton.IsEnabled = enabled;
         AssessBoardButton.IsEnabled = enabled;
+        ServiceJobsButton.IsEnabled = enabled;
     }
 
     private void Append(string category, string message)
