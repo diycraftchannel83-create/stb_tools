@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+logs/
+backups/
+firmware/
+platform-tools/adb.exe
+platform-tools/fastboot.exe
