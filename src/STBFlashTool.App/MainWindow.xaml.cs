@@ -1,7 +1,10 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Text;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using Microsoft.Win32;
 using STBFlashTool.App.Models;
 using STBFlashTool.App.Services;
 
@@ -17,6 +20,9 @@ public partial class MainWindow : Window
     private readonly DetectionLogger _logger;
     private readonly ObservableCollection<UsbDeviceInfo> _devices = new();
 
+    private string _lastAdbOutput = "Not checked";
+    private string _lastFastbootOutput = "Not checked";
+    private string _lastBoardDetails = "Not assessed";
     private string ToolsDirectory => Path.Combine(AppContext.BaseDirectory, "platform-tools");
 
     public MainWindow()
@@ -40,7 +46,7 @@ public partial class MainWindow : Window
 
             var summary = result.Count == 0
                 ? "Windows tidak menemukan USB PnP device. Ini belum membuktikan STB mati: periksa kabel data, port USB, suplai daya, dan kondisi board."
-                : $"Windows mendeteksi {result.Count} USB PnP device. Periksa Hardware ID dan status driver; deteksi PnP tidak berarti ADB/Fastboot aktif.";
+                : $"Windows mendeteksi {result.Count} USB PnP device. Deteksi PnP tidak berarti ADB/Fastboot aktif.";
             Append("USB", summary);
             await _logger.WriteAsync("USB", summary);
         });
@@ -63,9 +69,9 @@ public partial class MainWindow : Window
         await RunSafeAsync("ADB", async () =>
         {
             var path = Path.Combine(ToolsDirectory, "adb.exe");
-            var output = await _runner.RunAsync(path, ["devices", "-l"], TimeSpan.FromSeconds(12));
-            Append("ADB", output);
-            await _logger.WriteAsync("ADB", output);
+            _lastAdbOutput = await _runner.RunAsync(path, ["devices", "-l"], TimeSpan.FromSeconds(12));
+            Append("ADB", _lastAdbOutput);
+            await _logger.WriteAsync("ADB", _lastAdbOutput);
         });
     }
 
@@ -74,9 +80,9 @@ public partial class MainWindow : Window
         await RunSafeAsync("FASTBOOT", async () =>
         {
             var path = Path.Combine(ToolsDirectory, "fastboot.exe");
-            var output = await _runner.RunAsync(path, ["devices", "-l"], TimeSpan.FromSeconds(12));
-            Append("FASTBOOT", output);
-            await _logger.WriteAsync("FASTBOOT", output);
+            _lastFastbootOutput = await _runner.RunAsync(path, ["devices", "-l"], TimeSpan.FromSeconds(12));
+            Append("FASTBOOT", _lastFastbootOutput);
+            await _logger.WriteAsync("FASTBOOT", _lastFastbootOutput);
         });
     }
 
@@ -106,9 +112,112 @@ public partial class MainWindow : Window
         BoardAssessmentText.Foreground = assessment.IsIdentityComplete
             ? System.Windows.Media.Brushes.LightGreen
             : System.Windows.Media.Brushes.Orange;
-
+        _lastBoardDetails = assessment.Details;
         Append("BOARD", assessment.Details);
         await _logger.WriteAsync("BOARD", assessment.Details);
+    }
+
+    private async void ExportReport_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var dialog = new SaveFileDialog
+            {
+                Title = "Export STB Diagnostic Report",
+                FileName = $"STB-Diagnostic-{DateTime.Now:yyyyMMdd-HHmmss}",
+                Filter = "JSON report (*.json)|*.json|Text report (*.txt)|*.txt",
+                DefaultExt = ".json",
+                AddExtension = true
+            };
+            if (dialog.ShowDialog(this) != true) return;
+
+            var symptom = (SymptomBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Unspecified";
+            var report = new
+            {
+                Application = "STB Flash Tool — Wins Mediatama",
+                ReportedAt = DateTimeOffset.Now,
+                Mode = "Diagnostic only — firmware flashing disabled",
+                Board = new
+                {
+                    Model = ModelBox.Text,
+                    PcbRevision = BoardRevisionBox.Text,
+                    Soc = SocBox.Text,
+                    Ram = RamBox.Text,
+                    Emmc = EmmcBox.Text,
+                    Symptom = symptom,
+                    Assessment = _lastBoardDetails
+                },
+                UsbEnumeration = new
+                {
+                    Count = _devices.Count,
+                    Devices = _devices.Select(d => new
+                    {
+                        d.Name, d.Manufacturer, d.DeviceId, d.HardwareIds,
+                        d.VendorId, d.ProductId, d.PnpClass, d.Status, d.Service,
+                        d.DriverProvider, d.DriverVersion, d.DriverInf,
+                        d.ProblemCode, d.ProblemText, d.DriverStatus, d.InterfaceHint
+                    }).ToArray()
+                },
+                AdbCheck = _lastAdbOutput,
+                FastbootCheck = _lastFastbootOutput,
+                DiagnosticOutput = OutputBox.Text
+            };
+
+            var extension = Path.GetExtension(dialog.FileName).ToLowerInvariant();
+            if (extension == ".txt")
+            {
+                var text = new StringBuilder();
+                text.AppendLine("STB FLASH TOOL — DIAGNOSTIC REPORT");
+                text.AppendLine($"Generated: {DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss zzz}");
+                text.AppendLine("Mode: Diagnostic only; no firmware or partition writes performed.");
+                text.AppendLine();
+                text.AppendLine("BOARD");
+                text.AppendLine($"Model: {ModelBox.Text}");
+                text.AppendLine($"PCB revision: {BoardRevisionBox.Text}");
+                text.AppendLine($"SoC: {SocBox.Text}");
+                text.AppendLine($"RAM: {RamBox.Text}");
+                text.AppendLine($"eMMC: {EmmcBox.Text}");
+                text.AppendLine($"Symptom: {symptom}");
+                text.AppendLine($"Assessment: {_lastBoardDetails}");
+                text.AppendLine();
+                text.AppendLine($"USB PnP devices: {_devices.Count}");
+                foreach (var device in _devices)
+                {
+                    text.AppendLine($"- {device.Name} | VID:PID {device.VendorId}:{device.ProductId}");
+                    text.AppendLine($"  Manufacturer: {device.Manufacturer}; Class: {device.PnpClass}; Status: {device.Status}");
+                    text.AppendLine($"  Hardware IDs: {device.HardwareIds}");
+                    text.AppendLine($"  Driver: {device.DriverStatus}; Provider: {device.DriverProvider}; Version: {device.DriverVersion}; INF: {device.DriverInf}");
+                    text.AppendLine($"  PnP: {device.ProblemText}; Interface: {device.InterfaceHint}");
+                    text.AppendLine($"  Instance ID: {device.DeviceId}");
+                }
+                text.AppendLine();
+                text.AppendLine("ADB CHECK");
+                text.AppendLine(_lastAdbOutput);
+                text.AppendLine();
+                text.AppendLine("FASTBOOT CHECK");
+                text.AppendLine(_lastFastbootOutput);
+                text.AppendLine();
+                text.AppendLine("DIAGNOSTIC OUTPUT");
+                text.AppendLine(OutputBox.Text);
+                await File.WriteAllTextAsync(dialog.FileName, text.ToString(), new UTF8Encoding(false));
+            }
+            else
+            {
+                var json = JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true });
+                await File.WriteAllTextAsync(dialog.FileName, json, new UTF8Encoding(false));
+            }
+
+            Append("REPORT", $"Diagnostic report exported: {dialog.FileName}");
+            await _logger.WriteAsync("REPORT", "Diagnostic report exported.");
+            MessageBox.Show(this, "Laporan diagnostik berhasil disimpan.", "Export complete",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            Append("ERROR", $"Report export: {ex.Message}");
+            MessageBox.Show(this, ex.Message, "Report export error",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private async Task RunSafeAsync(string category, Func<Task> action)
@@ -135,6 +244,7 @@ public partial class MainWindow : Window
         DriverStoreButton.IsEnabled = enabled;
         AssessBoardButton.IsEnabled = enabled;
         ServiceJobsButton.IsEnabled = enabled;
+        ExportReportButton.IsEnabled = enabled;
     }
 
     private void Append(string category, string message)
