@@ -2,7 +2,7 @@ name: Windows Build
 
 on:
   push:
-    branches: [ main, feature/usb-driver-manager, feature/board-identification-diagnostics ]
+    branches: [ main, feature/usb-driver-manager, feature/board-identification-diagnostics, feature/firmware-file-inspector ]
   pull_request:
     branches: [ main ]
 
@@ -18,5 +18,22 @@ jobs:
           dotnet-version: 10.0.x
       - name: Restore
         run: dotnet restore src/STBFlashTool.App/STBFlashTool.App.csproj
-      - name: Build
+      - name: Build application
         run: dotnet build src/STBFlashTool.App/STBFlashTool.App.csproj --configuration Release --no-restore
+      - name: Restore tests
+        run: dotnet restore tests/STBFlashTool.Tests/STBFlashTool.Tests.csproj
+      - name: Run diagnostic service tests
+        run: dotnet test tests/STBFlashTool.Tests/STBFlashTool.Tests.csproj --configuration Release --no-restore --logger "console;verbosity=normal"
+      - name: Publish Windows x64 test package
+        run: |
+          dotnet publish src/STBFlashTool.App/STBFlashTool.App.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=false --output artifacts/STBFlashTool-win-x64
+          New-Item -ItemType Directory -Force artifacts/STBFlashTool-win-x64/platform-tools | Out-Null
+          Copy-Item src/STBFlashTool.App/platform-tools/README.md artifacts/STBFlashTool-win-x64/platform-tools/README.md
+          Copy-Item README.md artifacts/STBFlashTool-win-x64/README.md
+      - name: Upload Windows x64 test package
+        uses: actions/upload-artifact@v4
+        with:
+          name: STBFlashTool-win-x64
+          path: artifacts/STBFlashTool-win-x64/
+          if-no-files-found: error
+          retention-days: 14

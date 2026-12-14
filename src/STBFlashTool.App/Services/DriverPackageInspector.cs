@@ -3,8 +3,7 @@ using System.Diagnostics;
 namespace STBFlashTool.App.Services;
 
 /// <summary>
-/// Read-only Windows Driver Store inspection. Installation is intentionally not exposed
-/// until package signature, catalog, architecture and target Hardware ID validation are implemented.
+/// Read-only Windows Driver Store inspection. Driver installation is intentionally not exposed.
 /// </summary>
 public sealed class DriverPackageInspector
 {
@@ -23,13 +22,21 @@ public sealed class DriverPackageInspector
         using var process = Process.Start(start)
             ?? throw new InvalidOperationException("Unable to start pnputil.exe.");
 
-        var stdout = process.StandardOutput.ReadToEndAsync(ct);
-        var stderr = process.StandardError.ReadToEndAsync(ct);
-        await process.WaitForExitAsync(ct);
-
-        var output = (await stdout) + Environment.NewLine + (await stderr);
-        if (process.ExitCode != 0)
-            throw new InvalidOperationException($"PnPUtil failed ({process.ExitCode}): {output}");
-        return output;
+        try
+        {
+            var stdoutTask = process.StandardOutput.ReadToEndAsync(ct);
+            var stderrTask = process.StandardError.ReadToEndAsync(ct);
+            await process.WaitForExitAsync(ct);
+            var output = (await stdoutTask) + Environment.NewLine + (await stderrTask);
+            if (process.ExitCode != 0)
+                throw new InvalidOperationException($"PnPUtil failed ({process.ExitCode}): {output}");
+            return output;
+        }
+        catch (OperationCanceledException)
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            catch (InvalidOperationException) { }
+            throw;
+        }
     }
 }

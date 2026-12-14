@@ -18,13 +18,17 @@ public partial class MainWindow : Window
     private readonly PlatformToolsRunner _runner = new();
     private readonly BoardAssessmentService _boardAssessment = new();
     private readonly FirmwareCompatibilityChecker _firmwareChecker = new();
+    private readonly FirmwareFileInspector _firmwareFileInspector = new();
     private readonly DetectionLogger _logger;
     private readonly ObservableCollection<UsbDeviceInfo> _devices = new();
+    private IReadOnlyList<UsbDeviceInfo> _lastUsbDevices = Array.Empty<UsbDeviceInfo>();
+    private IReadOnlyList<UsbDeviceInfo> _lastDriverProblems = Array.Empty<UsbDeviceInfo>();
 
     private string _lastAdbOutput = "Not checked";
     private string _lastFastbootOutput = "Not checked";
     private string _lastBoardDetails = "Not assessed";
     private string _lastFirmwareCheck = "Not checked";
+    private FirmwareFileInspectionResult? _lastFirmwareFileInspection;
     private string ToolsDirectory => Path.Combine(AppContext.BaseDirectory, "platform-tools");
 
     public MainWindow()
@@ -43,6 +47,7 @@ public partial class MainWindow : Window
         await RunSafeAsync("USB", async () =>
         {
             var result = await _usbScanner.ScanAsync();
+            _lastUsbDevices = result.ToArray();
             _devices.Clear();
             foreach (var device in result) _devices.Add(device);
 
@@ -59,6 +64,7 @@ public partial class MainWindow : Window
         await RunSafeAsync("DRIVER", async () =>
         {
             var result = await _driverScanner.ScanProblemDevicesAsync();
+            _lastDriverProblems = result.ToArray();
             _devices.Clear();
             foreach (var device in result) _devices.Add(device);
             Append("DRIVER", $"Problem devices found: {result.Count}.");
@@ -135,6 +141,45 @@ public partial class MainWindow : Window
         });
     }
 
+    private void BrowseFirmware_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Select local firmware file",
+            Filter = "Firmware and archive files|*.img;*.bin;*.zip;*.7z;*.rar;*.gz;*.xz;*.tar|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+
+        if (dialog.ShowDialog(this) == true)
+        {
+            FirmwareFilePathBox.Text = dialog.FileName;
+            FirmwareFileInspectionText.Text = "FILE SELECTED — NOT YET INSPECTED";
+            FirmwareFileInspectionText.Foreground = System.Windows.Media.Brushes.Orange;
+            _lastFirmwareFileInspection = null;
+        }
+    }
+
+    private async void InspectFirmwareFile_Click(object sender, RoutedEventArgs e)
+    {
+        await RunSafeAsync("FIRMWARE FILE INSPECTOR", async () =>
+        {
+            var result = await _firmwareFileInspector.InspectAsync(
+                FirmwareFilePathBox.Text, TrustedSha256Box.Text);
+
+            _lastFirmwareFileInspection = result;
+            FirmwareFileInspectionText.Text = result.ChecksumStatus;
+            FirmwareFileInspectionText.Foreground = result.ChecksumStatus.StartsWith("MISMATCH", StringComparison.Ordinal)
+                ? System.Windows.Media.Brushes.OrangeRed
+                : result.ChecksumStatus.StartsWith("MATCH", StringComparison.Ordinal)
+                    ? System.Windows.Media.Brushes.LightGreen
+                    : System.Windows.Media.Brushes.Orange;
+
+            Append("FIRMWARE FILE", result.Details);
+            await _logger.WriteAsync("FIRMWARE FILE", result.Details);
+        });
+    }
+
     private async void ExportReport_Click(object sender, RoutedEventArgs e)
     {
         try
@@ -166,10 +211,11 @@ public partial class MainWindow : Window
                     Assessment = _lastBoardDetails
                 },
                 FirmwareMetadataCheck = _lastFirmwareCheck,
+                FirmwareFileInspection = _lastFirmwareFileInspection,
                 UsbEnumeration = new
                 {
-                    Count = _devices.Count,
-                    Devices = _devices.Select(d => new
+                    Count = _lastUsbDevices.Count,
+                    Devices = _lastUsbDevices.Select(d => new
                     {
                         d.Name, d.Manufacturer, d.DeviceId, d.HardwareIds,
                         d.VendorId, d.ProductId, d.PnpClass, d.Status, d.Service,
@@ -177,6 +223,7 @@ public partial class MainWindow : Window
                         d.ProblemCode, d.ProblemText, d.DriverStatus, d.InterfaceHint
                     }).ToArray()
                 },
+                DriverProblems = _lastDriverProblems.Select(d => new { d.Name, d.DeviceId, d.ProblemCode, d.ProblemText, d.Status }).ToArray(),
                 AdbCheck = _lastAdbOutput,
                 FastbootCheck = _lastFastbootOutput,
                 DiagnosticOutput = OutputBox.Text
@@ -202,8 +249,11 @@ public partial class MainWindow : Window
                 text.AppendLine("FIRMWARE METADATA CHECK");
                 text.AppendLine(_lastFirmwareCheck);
                 text.AppendLine();
-                text.AppendLine($"USB PnP devices: {_devices.Count}");
-                foreach (var device in _devices)
+                text.AppendLine("FIRMWARE FILE INSPECTION");
+                text.AppendLine(_lastFirmwareFileInspection?.Details ?? "No firmware file inspected.");
+                text.AppendLine();
+                text.AppendLine($"USB PnP devices: {_lastUsbDevices.Count}");
+                foreach (var device in _lastUsbDevices)
                 {
                     text.AppendLine($"- {device.Name} | VID:PID {device.VendorId}:{device.ProductId}");
                     text.AppendLine($"  Manufacturer: {device.Manufacturer}; Class: {device.PnpClass}; Status: {device.Status}");
@@ -212,6 +262,10 @@ public partial class MainWindow : Window
                     text.AppendLine($"  PnP: {device.ProblemText}; Interface: {device.InterfaceHint}");
                     text.AppendLine($"  Instance ID: {device.DeviceId}");
                 }
+                text.AppendLine();
+                text.AppendLine($"DRIVER PROBLEM DEVICES: {_lastDriverProblems.Count}");
+                foreach (var device in _lastDriverProblems)
+                    text.AppendLine($"- {device.Name} | {device.DeviceId} | Code {device.ProblemCode}: {device.ProblemText}");
                 text.AppendLine();
                 text.AppendLine("ADB CHECK");
                 text.AppendLine(_lastAdbOutput);
@@ -266,6 +320,8 @@ public partial class MainWindow : Window
         DriverStoreButton.IsEnabled = enabled;
         AssessBoardButton.IsEnabled = enabled;
         CheckFirmwareButton.IsEnabled = enabled;
+        BrowseFirmwareButton.IsEnabled = enabled;
+        InspectFirmwareFileButton.IsEnabled = enabled;
         ExportReportButton.IsEnabled = enabled;
     }
 

@@ -19,7 +19,7 @@ public sealed class DetectionLogger
     public async Task WriteAsync(string category, string message, string? ticketId = null,
         CancellationToken cancellationToken = default)
     {
-        var entry = new DetectionLogEntry(DateTimeOffset.Now, category, message, ticketId);
+        var entry = new DetectionLogEntry(DateTimeOffset.Now, category, message);
         var line = JsonSerializer.Serialize(entry, JsonOptions);
         await _gate.WaitAsync(cancellationToken);
         try
