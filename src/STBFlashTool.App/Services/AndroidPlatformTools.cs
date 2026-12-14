@@ -1,3 +1,4 @@
+using System.IO;
 namespace STBFlashTool.App.Services;
 
 public sealed class AndroidPlatformTools(PlatformToolsRunner runner, string toolsDirectory)
