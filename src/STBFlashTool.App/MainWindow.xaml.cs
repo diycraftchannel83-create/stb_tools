@@ -17,12 +17,14 @@ public partial class MainWindow : Window
     private readonly DriverPackageInspector _driverInspector = new();
     private readonly PlatformToolsRunner _runner = new();
     private readonly BoardAssessmentService _boardAssessment = new();
+    private readonly FirmwareCompatibilityChecker _firmwareChecker = new();
     private readonly DetectionLogger _logger;
     private readonly ObservableCollection<UsbDeviceInfo> _devices = new();
 
     private string _lastAdbOutput = "Not checked";
     private string _lastFastbootOutput = "Not checked";
     private string _lastBoardDetails = "Not assessed";
+    private string _lastFirmwareCheck = "Not checked";
     private string ToolsDirectory => Path.Combine(AppContext.BaseDirectory, "platform-tools");
 
     public MainWindow()
@@ -96,25 +98,41 @@ public partial class MainWindow : Window
         });
     }
 
-    private void ServiceJobs_Click(object sender, RoutedEventArgs e)
-    {
-        var window = new ServiceJobWindow { Owner = this };
-        window.ShowDialog();
-    }
-
     private async void AssessBoard_Click(object sender, RoutedEventArgs e)
     {
-        var symptom = (SymptomBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Unspecified";
-        var assessment = _boardAssessment.Assess(
-            ModelBox.Text, BoardRevisionBox.Text, SocBox.Text, RamBox.Text, EmmcBox.Text, symptom);
+        await RunSafeAsync("BOARD", async () =>
+        {
+            var symptom = (SymptomBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Unspecified";
+            var assessment = _boardAssessment.Assess(
+                ModelBox.Text, BoardRevisionBox.Text, SocBox.Text, RamBox.Text, EmmcBox.Text, symptom);
 
-        BoardAssessmentText.Text = assessment.Status;
-        BoardAssessmentText.Foreground = assessment.IsIdentityComplete
-            ? System.Windows.Media.Brushes.LightGreen
-            : System.Windows.Media.Brushes.Orange;
-        _lastBoardDetails = assessment.Details;
-        Append("BOARD", assessment.Details);
-        await _logger.WriteAsync("BOARD", assessment.Details);
+            BoardAssessmentText.Text = assessment.Status;
+            BoardAssessmentText.Foreground = assessment.IsIdentityComplete
+                ? System.Windows.Media.Brushes.LightGreen
+                : System.Windows.Media.Brushes.Orange;
+            _lastBoardDetails = assessment.Details;
+            Append("BOARD", assessment.Details);
+            await _logger.WriteAsync("BOARD", assessment.Details);
+        });
+    }
+
+    private async void CheckFirmware_Click(object sender, RoutedEventArgs e)
+    {
+        await RunSafeAsync("FIRMWARE METADATA", async () =>
+        {
+            var result = _firmwareChecker.Compare(
+                ModelBox.Text, BoardRevisionBox.Text, SocBox.Text, RamBox.Text, EmmcBox.Text,
+                FirmwareModelBox.Text, FirmwareBoardBox.Text, FirmwareSocBox.Text,
+                FirmwareRamBox.Text, FirmwareEmmcBox.Text);
+
+            _lastFirmwareCheck = result.Details;
+            FirmwareCheckText.Text = result.Status;
+            FirmwareCheckText.Foreground = result.IsExactMetadataMatch
+                ? System.Windows.Media.Brushes.LightGreen
+                : System.Windows.Media.Brushes.Orange;
+            Append("FIRMWARE METADATA", result.Details);
+            await _logger.WriteAsync("FIRMWARE METADATA", result.Details);
+        });
     }
 
     private async void ExportReport_Click(object sender, RoutedEventArgs e)
@@ -147,6 +165,7 @@ public partial class MainWindow : Window
                     Symptom = symptom,
                     Assessment = _lastBoardDetails
                 },
+                FirmwareMetadataCheck = _lastFirmwareCheck,
                 UsbEnumeration = new
                 {
                     Count = _devices.Count,
@@ -179,6 +198,9 @@ public partial class MainWindow : Window
                 text.AppendLine($"eMMC: {EmmcBox.Text}");
                 text.AppendLine($"Symptom: {symptom}");
                 text.AppendLine($"Assessment: {_lastBoardDetails}");
+                text.AppendLine();
+                text.AppendLine("FIRMWARE METADATA CHECK");
+                text.AppendLine(_lastFirmwareCheck);
                 text.AppendLine();
                 text.AppendLine($"USB PnP devices: {_devices.Count}");
                 foreach (var device in _devices)
@@ -243,7 +265,7 @@ public partial class MainWindow : Window
         ScanFastbootButton.IsEnabled = enabled;
         DriverStoreButton.IsEnabled = enabled;
         AssessBoardButton.IsEnabled = enabled;
-        ServiceJobsButton.IsEnabled = enabled;
+        CheckFirmwareButton.IsEnabled = enabled;
         ExportReportButton.IsEnabled = enabled;
     }
 
