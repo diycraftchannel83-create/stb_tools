@@ -1,6 +1,6 @@
 # STB Flash Tool — Wins Mediatama
 
-Windows desktop application for USB diagnostics and repair-workflow management for ZTE ZXV10 B860H and additional STB profiles.
+Windows desktop application for technician-focused STB hardware diagnostics, USB/driver inspection, board identification, and cautious firmware metadata comparison.
 
 ## Current implementation
 
@@ -9,7 +9,10 @@ Windows desktop application for USB diagnostics and repair-workflow management f
 - USB VID/PID extraction and basic PnP problem-code reporting.
 - Separate ADB and Fastboot diagnostic scans using Android Platform Tools.
 - Driver-problem scanner and read-only Driver Store inspection through PnPUtil.
+- Board identity assessment form for model, PCB revision, SoC, RAM, eMMC, and symptoms.
+- Firmware metadata checker compares exact model, PCB revision, SoC, RAM, and eMMC profile strings against the identified board.
 - JSON Lines diagnostic log under `%LOCALAPPDATA%\\WinsMediatama\\STBFlashTool\\logs`.
+- JSON and TXT diagnostic report export.
 - Windows GitHub Actions build workflow.
 
 ## Build
@@ -24,24 +27,19 @@ dotnet run --project src/STBFlashTool.App/STBFlashTool.App.csproj
 
 ## ADB and Fastboot
 
-Place the official Android Platform Tools executables here:
-
-```text
-src/STBFlashTool.App/bin/Release/net10.0-windows/platform-tools/adb.exe
-src/STBFlashTool.App/bin/Release/net10.0-windows/platform-tools/fastboot.exe
-```
-
-For local development, create a `platform-tools` directory next to the built application executable and copy `adb.exe` and `fastboot.exe` into it. The binaries are intentionally not committed to this repository.
+Place the official Android Platform Tools executables in a `platform-tools` directory next to the built application executable. The binaries are intentionally not committed to this repository.
 
 ## Safety boundaries
 
+- This is technician software; there is no customer-ticket or customer-contact workflow.
 - USB detection is diagnostic-only.
 - ADB commands are limited to device listing and version inspection.
 - Fastboot commands are limited to device listing.
 - Driver Store inspection is read-only.
-- No firmware flashing, rooting, partition writing, bootloader modification, or driver installation is enabled in this initial patch.
-- A device model name or VID/PID alone is not sufficient to approve firmware compatibility.
-- Any future driver installation must validate the package signature/catalog, architecture, exact target Hardware ID, and require explicit technician confirmation.
+- Firmware metadata comparison is exact-text screening only; a match is NOT firmware approval.
+- Never flash based only on model name, VID/PID, or metadata text comparison.
+- Before any future firmware-writing feature, independently validate trusted firmware provenance, cryptographic hash/signature, exact PCB and SoC, RAM/eMMC profile, partition layout, boot chain, and recovery path.
+- No firmware flashing, rooting, partition writing, bootloader modification, or driver installation is enabled.
 - Do not infer an eMMC, SoC, or board revision from USB enumeration alone.
 
 ## Known limitations
@@ -49,5 +47,5 @@ For local development, create a `platform-tools` directory next to the built app
 - USB PnP entries can represent multiple interfaces of one composite device; current results are de-duplicated by PnP instance ID, not by physical parent container.
 - WMI polling/event monitoring and automatic connect/disconnect refresh are not yet implemented.
 - Driver provider/version/catalog-signature enrichment is not yet implemented.
-- SQLite customer/ticket storage, Board Identification, diagnostic rules, installer, and firmware compatibility checks are planned follow-up work.
-- Build and hardware validation must run on a Windows machine; this repository patch has not yet been confirmed by a successful Actions run.
+- Firmware metadata checker does not parse firmware binaries, verify signatures, inspect partition maps, or establish compatibility.
+- Hardware validation must be performed on the exact target board revision before any recovery procedure is considered.
