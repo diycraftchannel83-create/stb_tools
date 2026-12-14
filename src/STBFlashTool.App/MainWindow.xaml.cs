@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using STBFlashTool.App.Models;
 using STBFlashTool.App.Services;
 
@@ -12,6 +13,7 @@ public partial class MainWindow : Window
     private readonly DriverScanner _driverScanner = new();
     private readonly DriverPackageInspector _driverInspector = new();
     private readonly PlatformToolsRunner _runner = new();
+    private readonly BoardAssessmentService _boardAssessment = new();
     private readonly DetectionLogger _logger;
     private readonly ObservableCollection<UsbDeviceInfo> _devices = new();
 
@@ -84,6 +86,21 @@ public partial class MainWindow : Window
         });
     }
 
+    private async void AssessBoard_Click(object sender, RoutedEventArgs e)
+    {
+        var symptom = (SymptomBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Unspecified";
+        var assessment = _boardAssessment.Assess(
+            ModelBox.Text, BoardRevisionBox.Text, SocBox.Text, RamBox.Text, EmmcBox.Text, symptom);
+
+        BoardAssessmentText.Text = assessment.Status;
+        BoardAssessmentText.Foreground = assessment.IsIdentityComplete
+            ? System.Windows.Media.Brushes.LightGreen
+            : System.Windows.Media.Brushes.Orange;
+
+        Append("BOARD", assessment.Details);
+        await _logger.WriteAsync("BOARD", assessment.Details);
+    }
+
     private async Task RunSafeAsync(string category, Func<Task> action)
     {
         SetButtonsEnabled(false);
@@ -106,6 +123,7 @@ public partial class MainWindow : Window
         ScanAdbButton.IsEnabled = enabled;
         ScanFastbootButton.IsEnabled = enabled;
         DriverStoreButton.IsEnabled = enabled;
+        AssessBoardButton.IsEnabled = enabled;
     }
 
     private void Append(string category, string message)
