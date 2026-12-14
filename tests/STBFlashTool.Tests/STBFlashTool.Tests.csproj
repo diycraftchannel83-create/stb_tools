@@ -16,6 +16,6 @@
     </PackageReference>
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\STBFlashTool.App\STBFlashTool.App.csproj" />
+    <ProjectReference Include="../../src/STBFlashTool.App/STBFlashTool.App.csproj" />
   </ItemGroup>
 </Project>
