@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     private readonly PlatformToolsRunner _runner = new();
     private readonly BoardAssessmentService _boardAssessment = new();
     private readonly FirmwareCompatibilityChecker _firmwareChecker = new();
+    private readonly FirmwareFileInspector _firmwareFileInspector = new();
     private readonly DetectionLogger _logger;
     private readonly ObservableCollection<UsbDeviceInfo> _devices = new();
 
@@ -25,6 +26,7 @@ public partial class MainWindow : Window
     private string _lastFastbootOutput = "Not checked";
     private string _lastBoardDetails = "Not assessed";
     private string _lastFirmwareCheck = "Not checked";
+    private FirmwareFileInspectionResult? _lastFirmwareFileInspection;
     private string ToolsDirectory => Path.Combine(AppContext.BaseDirectory, "platform-tools");
 
     public MainWindow()
@@ -135,6 +137,45 @@ public partial class MainWindow : Window
         });
     }
 
+    private void BrowseFirmware_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Select local firmware file",
+            Filter = "Firmware and archive files|*.img;*.bin;*.zip;*.7z;*.rar;*.gz;*.xz;*.tar|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+
+        if (dialog.ShowDialog(this) == true)
+        {
+            FirmwareFilePathBox.Text = dialog.FileName;
+            FirmwareFileInspectionText.Text = "FILE SELECTED — NOT YET INSPECTED";
+            FirmwareFileInspectionText.Foreground = System.Windows.Media.Brushes.Orange;
+            _lastFirmwareFileInspection = null;
+        }
+    }
+
+    private async void InspectFirmwareFile_Click(object sender, RoutedEventArgs e)
+    {
+        await RunSafeAsync("FIRMWARE FILE INSPECTOR", async () =>
+        {
+            var result = await _firmwareFileInspector.InspectAsync(
+                FirmwareFilePathBox.Text, TrustedSha256Box.Text);
+
+            _lastFirmwareFileInspection = result;
+            FirmwareFileInspectionText.Text = result.ChecksumStatus;
+            FirmwareFileInspectionText.Foreground = result.ChecksumStatus.StartsWith("MISMATCH", StringComparison.Ordinal)
+                ? System.Windows.Media.Brushes.OrangeRed
+                : result.ChecksumStatus.StartsWith("MATCH", StringComparison.Ordinal)
+                    ? System.Windows.Media.Brushes.LightGreen
+                    : System.Windows.Media.Brushes.Orange;
+
+            Append("FIRMWARE FILE", result.Details);
+            await _logger.WriteAsync("FIRMWARE FILE", result.Details);
+        });
+    }
+
     private async void ExportReport_Click(object sender, RoutedEventArgs e)
     {
         try
@@ -166,6 +207,7 @@ public partial class MainWindow : Window
                     Assessment = _lastBoardDetails
                 },
                 FirmwareMetadataCheck = _lastFirmwareCheck,
+                FirmwareFileInspection = _lastFirmwareFileInspection,
                 UsbEnumeration = new
                 {
                     Count = _devices.Count,
@@ -201,6 +243,9 @@ public partial class MainWindow : Window
                 text.AppendLine();
                 text.AppendLine("FIRMWARE METADATA CHECK");
                 text.AppendLine(_lastFirmwareCheck);
+                text.AppendLine();
+                text.AppendLine("FIRMWARE FILE INSPECTION");
+                text.AppendLine(_lastFirmwareFileInspection?.Details ?? "No firmware file inspected.");
                 text.AppendLine();
                 text.AppendLine($"USB PnP devices: {_devices.Count}");
                 foreach (var device in _devices)
@@ -266,6 +311,8 @@ public partial class MainWindow : Window
         DriverStoreButton.IsEnabled = enabled;
         AssessBoardButton.IsEnabled = enabled;
         CheckFirmwareButton.IsEnabled = enabled;
+        BrowseFirmwareButton.IsEnabled = enabled;
+        InspectFirmwareFileButton.IsEnabled = enabled;
         ExportReportButton.IsEnabled = enabled;
     }
 
