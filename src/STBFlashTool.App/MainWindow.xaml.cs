@@ -37,8 +37,12 @@ public partial class MainWindow : Window
             var result = await _usbScanner.ScanAsync();
             _devices.Clear();
             foreach (var device in result) _devices.Add(device);
-            Append("USB", $"Enumeration complete: {result.Count} USB PnP entries.");
-            await _logger.WriteAsync("USB", $"Enumeration complete: {result.Count} entries.");
+
+            var summary = result.Count == 0
+                ? "Windows tidak menemukan USB PnP device. Ini belum membuktikan STB mati: periksa kabel data, port USB, suplai daya, dan kondisi board."
+                : $"Windows mendeteksi {result.Count} USB PnP device. Periksa Hardware ID dan status driver; deteksi PnP tidak berarti ADB/Fastboot aktif.";
+            Append("USB", summary);
+            await _logger.WriteAsync("USB", summary);
         });
     }
 
