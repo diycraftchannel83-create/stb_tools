@@ -297,6 +297,11 @@ public partial class MainWindow : Window
         try { await action(); }
         catch (Exception ex)
         {
+            if (category == "DRIVER INSTALL")
+            {
+                DriverInstallStatusText.Text = $"INSTALL FAILED: {ex.Message}";
+                DriverInstallStatusText.Foreground = System.Windows.Media.Brushes.OrangeRed;
+            }
             Append("ERROR", $"{category}: {ex.Message}");
             try { await _logger.WriteAsync("ERROR", $"{category}: {ex}"); }
             catch { /* Logging failure must not crash the UI. */ }
@@ -313,6 +318,8 @@ public partial class MainWindow : Window
         ScanAdbButton.IsEnabled = enabled;
         ScanFastbootButton.IsEnabled = enabled;
         DriverStoreButton.IsEnabled = enabled;
+        BrowseDriverButton.IsEnabled = enabled;
+        InstallDriverButton.IsEnabled = enabled;
         AssessBoardButton.IsEnabled = enabled;
         CheckFirmwareButton.IsEnabled = enabled;
         ExportReportButton.IsEnabled = enabled;
