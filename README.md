@@ -13,7 +13,7 @@ Windows desktop application for technician-focused STB hardware diagnostics, USB
 - Firmware metadata checker compares exact model, PCB revision, SoC, RAM, and eMMC profile strings against the identified board.
 - JSON Lines diagnostic log under `%LOCALAPPDATA%\\WinsMediatama\\STBFlashTool\\logs`.
 - JSON and TXT diagnostic report export.
-- Windows GitHub Actions build workflow.
+- Automated diagnostic-service tests for board assessment, metadata matching, SHA-256 checks, and ZIP path warnings.\n- Windows GitHub Actions build and test workflow.
 
 ## Build
 
@@ -44,7 +44,7 @@ Place the official Android Platform Tools executables in a `platform-tools` dire
 
 ## Known limitations
 
-- USB PnP entries can represent multiple interfaces of one composite device; current results are de-duplicated by PnP instance ID, not by physical parent container.
+- USB PnP entries can represent multiple interfaces of one composite device; current results are de-duplicated by PnP instance ID, not by physical parent container.\n- ADB/Fastboot detection depends on compatible platform-tools binaries supplied locally and the STB exposing the relevant protocol.
 - WMI polling/event monitoring and automatic connect/disconnect refresh are not yet implemented.
 - Driver provider/version/catalog-signature enrichment is not yet implemented.
 - Firmware metadata checker does not parse firmware binaries, verify signatures, inspect partition maps, or establish compatibility.
