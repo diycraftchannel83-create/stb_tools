@@ -2,7 +2,7 @@ name: Windows Build
 
 on:
   push:
-    branches: [ main, feature/usb-driver-manager ]
+    branches: [ main, feature/usb-driver-manager, feature/board-identification-diagnostics ]
   pull_request:
     branches: [ main ]
 
