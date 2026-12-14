@@ -9,6 +9,8 @@ Windows desktop application for USB diagnostics and repair-workflow management f
 - USB VID/PID extraction and basic PnP problem-code reporting.
 - Separate ADB and Fastboot diagnostic scans using Android Platform Tools.
 - Driver-problem scanner and read-only Driver Store inspection through PnPUtil.
+- Local service-ticket and repair-history management with create, edit, delete, and refresh operations; stored as JSON under `%LOCALAPPDATA%\\WinsMediatama\\STBFlashTool\\data`.
+- Board identity assessment form for model, PCB revision, SoC, RAM, eMMC, and reported symptoms; completeness is not treated as firmware approval.
 - JSON Lines diagnostic log under `%LOCALAPPDATA%\\WinsMediatama\\STBFlashTool\\logs`.
 - Windows GitHub Actions build workflow.
 
@@ -49,5 +51,5 @@ For local development, create a `platform-tools` directory next to the built app
 - USB PnP entries can represent multiple interfaces of one composite device; current results are de-duplicated by PnP instance ID, not by physical parent container.
 - WMI polling/event monitoring and automatic connect/disconnect refresh are not yet implemented.
 - Driver provider/version/catalog-signature enrichment is not yet implemented.
-- SQLite customer/ticket storage, Board Identification, diagnostic rules, installer, and firmware compatibility checks are planned follow-up work.
+- SQLite migration, advanced diagnostic rules, installer, and verified firmware compatibility checks remain planned follow-up work.
 - Build and hardware validation must run on a Windows machine; this repository patch has not yet been confirmed by a successful Actions run.
