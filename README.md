@@ -25,6 +25,27 @@ dotnet build src/STBFlashTool.App/STBFlashTool.App.csproj -c Release
 dotnet run --project src/STBFlashTool.App/STBFlashTool.App.csproj
 ```
 
+## Driver Manager
+
+The Driver Manager accepts a vendor-supplied Windows INF package:
+1. Download the driver from the chipset/STB manufacturer's official support source.
+2. Extract the complete package, including its catalog (.cat) file.
+3. In the app, choose **Browse INF**, select the package INF, then choose **Install / Update**.
+4. Approve the Windows UAC prompt. PnPUtil stages the package and applies it only to compatible devices according to Windows matching rules.
+5. Run **Scan USB Devices** again and verify the device Hardware ID, provider, version, and PnP status.
+
+The app checks that a catalog file is present and that Windows reports its Authenticode signature as valid before invoking PnPUtil. Windows still performs its own driver package validation. Unsigned packages are not force-installed and Driver Signature Enforcement is never disabled.
+
+Driver families that may be required depending on the exact STB chipset and USB mode:
+- Android ADB / Google USB interface driver.
+- Android Bootloader / Fastboot interface driver.
+- Amlogic USB Burning / WorldCup device driver.
+- Rockchip USB / Loader interface driver.
+- Allwinner FEL / USB boot interface driver.
+- USB-to-UART serial adapter driver (for the exact bridge chipset).
+
+These are driver-family labels, not interchangeable universal drivers. The repository does not redistribute vendor binaries. Choose the correct package for the actual SoC, USB VID/PID, Windows architecture, and board mode. A UART adapter driver only enables the PC to communicate with the adapter; it does not establish that the STB exposes a UART console or identify its pinout.
+
 ## ADB and Fastboot
 
 Place the official Android Platform Tools executables in a `platform-tools` directory next to the built application executable. The binaries are intentionally not committed to this repository.
