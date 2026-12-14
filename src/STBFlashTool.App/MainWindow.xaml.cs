@@ -15,6 +15,8 @@ public partial class MainWindow : Window
     private readonly UsbScanner _usbScanner = new();
     private readonly DriverScanner _driverScanner = new();
     private readonly DriverPackageInspector _driverInspector = new();
+    private readonly DriverInstaller _driverInstaller = new();
+    private string? _selectedDriverInf;
     private readonly PlatformToolsRunner _runner = new();
     private readonly BoardAssessmentService _boardAssessment = new();
     private readonly FirmwareCompatibilityChecker _firmwareChecker = new();
@@ -36,6 +38,53 @@ public partial class MainWindow : Window
             "WinsMediatama", "STBFlashTool", "logs");
         _logger = new DetectionLogger(dataDirectory);
         Append("INFO", "STB Flash Tool started. Diagnostic-only mode; flashing is disabled.");
+    }
+
+    private void BrowseDriver_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Select an official vendor driver INF package",
+            Filter = "Windows driver INF (*.inf)|*.inf",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        _selectedDriverInf = dialog.FileName;
+        DriverInfPathBox.Text = dialog.FileName;
+        DriverInstallStatusText.Text = "PACKAGE SELECTED — signature validation pending";
+        DriverInstallStatusText.Foreground = System.Windows.Media.Brushes.Orange;
+        Append("DRIVER", $"Selected INF package: {dialog.FileName}");
+    }
+
+    private async void InstallDriver_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_selectedDriverInf))
+        {
+            MessageBox.Show(this, "Pilih file INF dari paket driver resmi terlebih dahulu.",
+                "Driver Manager", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var confirm = MessageBox.Show(this,
+            "Windows akan memeriksa paket dan mencoba memasang driver untuk perangkat yang cocok. " +
+            "Pastikan paket berasal dari vendor resmi dan sesuai VID/PID serta model STB. Lanjutkan?",
+            "Confirm driver installation", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (confirm != MessageBoxResult.Yes) return;
+
+        await RunSafeAsync("DRIVER INSTALL", async () =>
+        {
+            DriverInstallStatusText.Text = "VALIDATING PACKAGE...";
+            var result = await _driverInstaller.InstallAsync(_selectedDriverInf);
+            DriverInstallStatusText.Text = result;
+            DriverInstallStatusText.Foreground = System.Windows.Media.Brushes.LightGreen;
+            Append("DRIVER INSTALL", result);
+            await _logger.WriteAsync("DRIVER INSTALL", result);
+            var scan = await _usbScanner.ScanAsync();
+            _devices.Clear();
+            foreach (var device in scan) _devices.Add(device);
+            Append("DRIVER", $"Post-install USB rescan completed: {scan.Count} device(s).");
+        });
     }
 
     private async void ScanUsb_Click(object sender, RoutedEventArgs e)
