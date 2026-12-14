@@ -17,6 +17,7 @@ public sealed class UsbScanner
         return Task.Run<IReadOnlyList<UsbDeviceInfo>>(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
+            var signedDrivers = ReadSignedDrivers();
             var items = new List<UsbDeviceInfo>();
 
             using var searcher = new ManagementObjectSearcher(
@@ -29,13 +30,19 @@ public sealed class UsbScanner
                 var id = device["PNPDeviceID"]?.ToString() ?? "";
                 if (string.IsNullOrWhiteSpace(id)) continue;
 
-                int code = 0;
+                int code;
                 try { code = Convert.ToInt32(device["ConfigManagerErrorCode"] ?? 0); }
                 catch { code = -1; }
+
+                var hardwareIds = device["HardwareID"] is string[] ids
+                    ? string.Join(" | ", ids)
+                    : device["HardwareID"]?.ToString() ?? "";
+                signedDrivers.TryGetValue(id, out var driver);
 
                 items.Add(new UsbDeviceInfo
                 {
                     DeviceId = id,
+                    HardwareIds = hardwareIds,
                     Name = device["Name"]?.ToString() ?? "(unnamed USB device)",
                     Manufacturer = device["Manufacturer"]?.ToString() ?? "",
                     Status = device["Status"]?.ToString() ?? "",
@@ -43,7 +50,10 @@ public sealed class UsbScanner
                     Service = device["Service"]?.ToString() ?? "",
                     VendorId = Match(VidRegex, id),
                     ProductId = Match(PidRegex, id),
-                    ProblemCode = code
+                    ProblemCode = code,
+                    DriverProvider = driver.Provider,
+                    DriverVersion = driver.Version,
+                    DriverInf = driver.Inf
                 });
             }
 
@@ -53,6 +63,31 @@ public sealed class UsbScanner
                 .OrderBy(x => x.Name)
                 .ToList();
         }, cancellationToken);
+    }
+
+    private static Dictionary<string, (string Provider, string Version, string Inf)> ReadSignedDrivers()
+    {
+        var result = new Dictionary<string, (string, string, string)>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(
+                "SELECT DeviceID, DriverProviderName, DriverVersion, InfName FROM Win32_PnPSignedDriver");
+            using var collection = searcher.Get();
+            foreach (ManagementObject item in collection)
+            {
+                var id = item["DeviceID"]?.ToString();
+                if (string.IsNullOrWhiteSpace(id)) continue;
+                result[id] = (
+                    item["DriverProviderName"]?.ToString() ?? "",
+                    item["DriverVersion"]?.ToString() ?? "",
+                    item["InfName"]?.ToString() ?? "");
+            }
+        }
+        catch
+        {
+            // Driver metadata is supplementary; USB enumeration remains usable.
+        }
+        return result;
     }
 
     private static string Match(Regex regex, string value)
