@@ -116,6 +116,28 @@
                                    FontWeight="Bold" TextWrapping="Wrap" Margin="0,10,0,0"/>
                         <TextBlock Text="MATCH hanya berarti teks metadata sama persis. Ini BUKAN persetujuan flashing. Verifikasi hash, sumber, tanda tangan, layout partisi, dan prosedur recovery secara terpisah."
                                    Foreground="#FCA5A5" TextWrapping="Wrap" FontSize="10" Margin="0,8,0,0"/>
+
+                        <Separator Background="#334155" Margin="0,16,0,10"/>
+                        <TextBlock Text="FIRMWARE FILE INSPECTOR" FontWeight="Bold" FontSize="14" Margin="0,0,0,4"/>
+                        <TextBlock Text="Pemeriksaan file lokal secara read-only. Tidak mengekstrak arsip atau menulis ke STB."
+                                   Foreground="#94A3B8" TextWrapping="Wrap" FontSize="11" Margin="0,0,0,10"/>
+                        <TextBlock Text="Selected firmware file" Foreground="#CBD5E1"/>
+                        <DockPanel Margin="0,3,0,8">
+                            <Button x:Name="BrowseFirmwareButton" Content="Browse..." Click="BrowseFirmware_Click"
+                                    DockPanel.Dock="Right" Padding="10,6" Margin="6,0,0,0"/>
+                            <TextBox x:Name="FirmwareFilePathBox" IsReadOnly="True" Padding="6"
+                                     ToolTip="Pilih file firmware lokal"/>
+                        </DockPanel>
+                        <TextBlock Text="Trusted SHA-256 (optional)" Foreground="#CBD5E1"/>
+                        <TextBox x:Name="TrustedSha256Box" Margin="0,3,0,8" Padding="6"
+                                 ToolTip="64 karakter hexadecimal dari sumber tepercaya"/>
+                        <Button x:Name="InspectFirmwareFileButton" Content="Inspect File &amp; Calculate SHA-256"
+                                Click="InspectFirmwareFile_Click" Padding="10,9"
+                                Background="#7C3AED" Foreground="White"/>
+                        <TextBlock x:Name="FirmwareFileInspectionText" Text="NO FILE INSPECTED"
+                                   Foreground="#FBBF24" FontWeight="Bold" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                        <TextBlock Text="Checksum MATCH hanya membuktikan file sama dengan checksum yang Anda masukkan. Keaslian dan kompatibilitas firmware tetap harus diverifikasi terpisah."
+                                   Foreground="#FCA5A5" TextWrapping="Wrap" FontSize="10" Margin="0,8,0,0"/>
                     </StackPanel>
                 </ScrollViewer>
             </Border>
